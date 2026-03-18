@@ -122,6 +122,8 @@ fn project_point_to_edge_ndc(point1: vec4f, point2: vec4f, can_move_backwards: b
     return point1 - factor * (point2 - point1);
 }
 
+{{ line_access_helpers }}
+
 
 // -------------------- vertex shader --------------------
 
@@ -195,9 +197,9 @@ fn vs_main(in: VertexInput) -> Varyings {
 
     // Sample the current node and it's two neighbours. Model coords.
     // Note that if we sample out of bounds, this affects the shader in mysterious ways (21-12-2021).
-    var pos_m_prev = load_s_positions(node_index_prev);
-    var pos_m_node = load_s_positions(node_index);
-    var pos_m_next = load_s_positions(node_index_next);
+    var pos_m_prev = gfx_load_node_position(node_index_prev);
+    var pos_m_node = gfx_load_node_position(node_index);
+    var pos_m_next = gfx_load_node_position(node_index_next);
     // Convert to world
     var pos_w_prev = world_transform * vec4<f32>(pos_m_prev.xyz, 1.0);
     var pos_w_node = world_transform * vec4<f32>(pos_m_node.xyz, 1.0);
@@ -354,10 +356,10 @@ fn vs_main(in: VertexInput) -> Varyings {
     $$ endif
 
     $$ if color_mode == 'vertex'
-        let color_node = load_s_colors(node_index);
+        let color_node = gfx_load_node_color(node_index);
         var color_other = color_node;
     $$ elif color_mode == 'vertex_map'
-        let texcoord_node = load_s_texcoords(node_index);
+        let texcoord_node = gfx_load_node_texcoord(node_index);
         var texcoord_other = texcoord_node;
     $$ endif
 
@@ -463,9 +465,9 @@ fn vs_main(in: VertexInput) -> Varyings {
         cumdist_other = load_s_cumdist(select(node_index_prev, node_index_next, vertex_num >= 4));
         $$ endif
         $$ if color_mode == 'vertex'
-        color_other = load_s_colors(select(node_index_prev, node_index_next, vertex_num >= 4));
+        color_other = gfx_load_node_color(select(node_index_prev, node_index_next, vertex_num >= 4));
         $$ elif color_mode == 'vertex_map'
-        texcoord_other = load_s_texcoords(select(node_index_prev, node_index_next, vertex_num >= 4));
+        texcoord_other = gfx_load_node_texcoord(select(node_index_prev, node_index_next, vertex_num >= 4));
         $$ endif
 
         $$ if line_type == 'quickline'
@@ -686,7 +688,7 @@ fn vs_main(in: VertexInput) -> Varyings {
     // Note: in theory, we can store ints up to 16_777_216 in f32,
     // but in practice, its about 4_000_000 for f32 varyings (in my tests).
     // We use a real u32 to not lose presision, see frag shader for details.
-    varyings.pick_idx = u32(node_index);
+    varyings.pick_idx = u32(gfx_pick_node_index(node_index));
     varyings.pick_zigzag = f32(node_index_is_even);
 
     // per-vertex or per-face coloring

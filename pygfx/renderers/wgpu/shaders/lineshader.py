@@ -283,6 +283,8 @@ class LineShader(BaseShader):
                 Binding("s_cumdist", rbuffer, self.line_distance_buffer, "VERTEX")
             )
 
+        self["line_access_helpers"] = self.get_line_access_helpers()
+
         bindings = {i: b for i, b in enumerate(bindings)}
         self.define_bindings(0, bindings)
 
@@ -320,6 +322,53 @@ class LineShader(BaseShader):
         return {
             "indices": (size, n_instances, offset, 0),
         }
+
+    def get_line_access_helpers(self) -> str:
+        code = """
+        fn gfx_map_node_index(i:i32) -> i32 {
+            return i;
+        }
+
+        fn gfx_load_node_position(i:i32) -> vec3<f32> {
+            return load_s_positions(gfx_map_node_index(i));
+        }
+        """
+
+        if self["color_mode"] == "vertex":
+            color_type = {
+                1: "f32",
+                2: "vec2<f32>",
+                3: "vec3<f32>",
+                4: "vec4<f32>",
+            }[self["color_buffer_channels"]]
+            code += f"""
+
+        fn gfx_load_node_color(i:i32) -> {color_type} {{
+            return load_s_colors(gfx_map_node_index(i));
+        }}
+        """
+
+        if self["color_mode"] == "vertex_map":
+            texcoord_type = {
+                "1d": "f32",
+                "2d": "vec2<f32>",
+                "3d": "vec3<f32>",
+            }[self["colormap_dim"]]
+            code += f"""
+
+        fn gfx_load_node_texcoord(i:i32) -> {texcoord_type} {{
+            return load_s_texcoords(gfx_map_node_index(i));
+        }}
+        """
+
+        code += """
+
+        fn gfx_pick_node_index(i:i32) -> i32 {
+            return gfx_map_node_index(i);
+        }
+        """
+
+        return code
 
     def get_code(self):
         return load_wgsl("line.wgsl")
